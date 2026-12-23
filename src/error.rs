@@ -42,6 +42,38 @@ pub enum AlterationError {
         /// Human-readable description of the validation error.
         reason: String,
     },
+
+    /// A hex color string was not a valid `#RRGGBB` value.
+    #[error("invalid hex color `{value}` (expected #RRGGBB)")]
+    InvalidHexColor {
+        /// The rejected color string.
+        value: String,
+    },
+
+    /// A font file could not be read, registered, or none were found.
+    #[error("font loading failed for `{path}`: {reason}")]
+    Font {
+        /// Directory or font file involved in the failure.
+        path: PathBuf,
+        /// Human-readable description of the font failure.
+        reason: String,
+    },
+
+    /// Text layout or raster rendering through takumi failed.
+    #[error("render failed: {reason}")]
+    Render {
+        /// Human-readable description of the render failure.
+        reason: String,
+    },
+
+    /// An image asset or output file could not be decoded or encoded.
+    #[error("image error at `{path}`: {reason}")]
+    Image {
+        /// Image path involved in the failure.
+        path: PathBuf,
+        /// Human-readable description of the image failure.
+        reason: String,
+    },
 }
 
 /// Convenience result alias using [`AlterationError`].

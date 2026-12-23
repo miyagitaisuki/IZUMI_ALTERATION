@@ -2,11 +2,12 @@
 
 use std::path::PathBuf;
 
-use anyhow::Context;
+use anyhow::{Context, bail};
 use clap::{Parser, Subcommand};
 use tracing_subscriber::EnvFilter;
 
-use izumi_alteration::config::AppConfig;
+use izumi_alteration::config::{AppConfig, OutputFormat};
+use izumi_alteration::render::{ComposeAssets, FontSet, compose_thumbnail, render_text_spike};
 use izumi_alteration::spec::{ThumbnailSpec, load_presets_dir};
 
 #[derive(Debug, Parser)]
@@ -35,6 +36,42 @@ enum Command {
         /// Path to the `thumb.toml` file.
         path: PathBuf,
     },
+    /// Compose a 1280x720 thumbnail offline (no ComfyUI required).
+    Compose {
+        /// Path to the `thumb.toml` preset.
+        #[arg(long)]
+        preset: PathBuf,
+        /// Optional background image, cover-fitted to the canvas.
+        #[arg(long)]
+        background: Option<PathBuf>,
+        /// Optional transparent character PNG that receives the sticker outline/glow.
+        #[arg(long)]
+        character: Option<PathBuf>,
+        /// Output directory (defaults to `paths.output_dir` from config).
+        #[arg(long)]
+        out_dir: Option<PathBuf>,
+        /// Base file name without extension (defaults to the preset name).
+        #[arg(long)]
+        stem: Option<String>,
+        /// Output format: `png` or `webp`.
+        #[arg(long, default_value = "png")]
+        format: String,
+    },
+    /// Render the Vietnamese diacritics + dense Kanji stroke spike image.
+    SpikeText {
+        /// Output PNG path (defaults to `<output_dir>/m2-smoke/spike_diacritics_kanji.png`).
+        #[arg(long)]
+        out: Option<PathBuf>,
+    },
+}
+
+/// Map a CLI format string to [`OutputFormat`].
+fn parse_format(value: &str) -> anyhow::Result<OutputFormat> {
+    match value.trim().to_ascii_lowercase().as_str() {
+        "png" => Ok(OutputFormat::Png),
+        "webp" => Ok(OutputFormat::Webp),
+        other => bail!("unsupported output format `{other}` (expected `png` or `webp`)"),
+    }
 }
 
 fn main() -> anyhow::Result<()> {
@@ -70,6 +107,43 @@ fn main() -> anyhow::Result<()> {
                 "OK: {} ({}x{}, headline: \"{}\")",
                 spec.name, spec.canvas.width, spec.canvas.height, spec.headline.text
             );
+        }
+        Command::Compose {
+            preset,
+            background,
+            character,
+            out_dir,
+            stem,
+            format,
+        } => {
+            let spec = ThumbnailSpec::from_file(&preset)
+                .with_context(|| format!("failed to load preset `{}`", preset.display()))?;
+            let fonts = FontSet::load(&cfg.paths.fonts_dir).context("failed to load fonts")?;
+            let format = parse_format(&format)?;
+            let out_dir = out_dir.unwrap_or_else(|| cfg.paths.output_dir.clone());
+            let stem = stem.unwrap_or_else(|| spec.name.clone());
+            let assets = ComposeAssets {
+                background,
+                character,
+            };
+            let output =
+                compose_thumbnail(&spec, &cfg.render, &fonts, &assets, &out_dir, &stem, format)?;
+            let json = serde_json::to_string_pretty(&output)
+                .context("failed to serialize compose output")?;
+            println!("{json}");
+        }
+        Command::SpikeText { out } => {
+            let fonts = FontSet::load(&cfg.paths.fonts_dir).context("failed to load fonts")?;
+            let out_path = out.unwrap_or_else(|| {
+                cfg.paths
+                    .output_dir
+                    .join("m2-smoke")
+                    .join("spike_diacritics_kanji.png")
+            });
+            let report = render_text_spike(&fonts, &out_path, cfg.render.width, cfg.render.height)?;
+            let json = serde_json::to_string_pretty(&report)
+                .context("failed to serialize spike report")?;
+            println!("{json}");
         }
     }
 

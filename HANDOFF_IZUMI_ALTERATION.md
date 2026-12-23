@@ -22,7 +22,8 @@
 ## 2. Trạng thái hiện tại (Cuối Mốc 1)
 
 Đã khởi tạo `git init -b main` và tạo 15 file khung Mốc 1 (`PY_COUNT=0`), đã `git add -A`:
-- `contracts/HD-20261223-izumi-alteration.md` (Hợp đồng REQ-01..REQ-06 & CẤM-01..CẤM-03)
+- `contracts/HD-20261223-izumi-alteration.md` (Hợp đồng REQ-01..REQ-06 & CẤM-01..CẤM-03) và `contracts/HD-20261223-izumi-alteration-ci.md`
+- `.github/workflows/ci.yml` (CI `windows-latest`: Zero-Python Guard, `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test`, `Swatinem/rust-cache@v2`)
 - `Cargo.toml` (edition 2024, MSRV `1.91`, `unsafe_code = "forbid"`, `unwrap_used = "deny"`, `expect_used = "deny"`)
 - `.gitignore`, `README.md`, `config.example.toml`, `workflows/README.md`
 - 4 preset `thumb.toml`: `presets/character_left.toml`, `presets/character_right.toml`, `presets/versus_split.toml`, `presets/kanji_focus.toml`
@@ -52,7 +53,8 @@
    # hoặc gắn remote origin tới miyagitaisuki/IZUMI_ALTERATION rồi:
    git push -u --force origin main
    ```
-4. **DỪNG CỨNG Mốc 1:** Báo exit code thực tế của 4 lệnh và hash commit `main`.
+4. Theo dõi workflow **CI** (`.github/workflows/ci.yml`, `windows-latest`) chạy xanh 4/4 cổng trên GitHub Actions sau khi push (`gh run watch`).
+5. **DỪNG CỨNG Mốc 1:** Báo exit code thực tế của 4 lệnh local, hash commit `main` và trạng thái CI xanh trên GitHub.
 
 ### Mốc 2 (Spike & Engine Compose 1280×720 — `REQ-02`)
 1. Thêm `takumi` (và `image` crate) vào `Cargo.toml`.

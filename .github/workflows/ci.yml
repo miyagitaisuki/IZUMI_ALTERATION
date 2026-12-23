@@ -1,0 +1,61 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  rust-gates:
+    name: Pure Rust Gates (Windows)
+    runs-on: windows-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Zero-Python Guard (Global Rust-First Tier 1)
+        shell: pwsh
+        run: |
+          $pyFiles = @(Get-ChildItem -Recurse -File -Filter *.py | Where-Object {
+            $_.FullName -notmatch '(\\|/)(\.git|target)(\\|/)'
+          })
+          if ($pyFiles.Count -gt 0) {
+            Write-Output "::error::Zero-Python Guard failed: found $($pyFiles.Count) .py file(s):"
+            $pyFiles | ForEach-Object { Write-Output " - $($_.FullName)" }
+            exit 1
+          }
+          Write-Output "Zero-Python Guard passed (0 .py files)."
+
+      - name: Install Rust stable toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Cache Cargo artifacts
+        uses: Swatinem/rust-cache@v2
+
+      - name: Check formatting
+        shell: pwsh
+        run: cargo fmt --check
+
+      - name: Run Clippy
+        shell: pwsh
+        run: cargo clippy --all-targets -- -D warnings
+
+      - name: Run tests
+        shell: pwsh
+        run: cargo test
