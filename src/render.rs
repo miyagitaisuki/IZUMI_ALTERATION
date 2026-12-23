@@ -21,7 +21,7 @@ use takumi::{parse_html, render, uncovered_characters};
 
 use crate::config::{OutputFormat, RenderConfig};
 use crate::error::{AlterationError, Result};
-use crate::spec::{BadgeSpec, ThumbnailSpec, is_valid_hex_color};
+use crate::spec::{BadgeSpec, Placement, ThumbnailSpec, is_valid_hex_color};
 
 /// Font files probed in the Windows system font directory (resolved from `%WINDIR%`).
 ///
@@ -275,7 +275,10 @@ pub fn compose_thumbnail(
         ),
     };
 
-    if let Some(path) = &assets.character {
+    // `placement = "none"` means the preset declares no character layer at all.
+    if spec.subject.placement != Placement::None
+        && let Some(path) = &assets.character
+    {
         let layer = prepare_character_layer(path, spec, height)?;
         let (layer_w, layer_h) = layer.dimensions();
         let center_x = spec.subject.x_percent / 100.0 * width as f32;

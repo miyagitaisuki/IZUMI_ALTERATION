@@ -11,7 +11,7 @@ use izumi_alteration::config::{AppConfig, OutputFormat, RenderConfig};
 use izumi_alteration::render::{
     ComposeAssets, FontSet, compose_thumbnail, dilate_mask, render_preview, render_text_spike,
 };
-use izumi_alteration::spec::ThumbnailSpec;
+use izumi_alteration::spec::{Placement, ThumbnailSpec};
 
 fn smoke_dir() -> PathBuf {
     let cfg = AppConfig::default();
@@ -168,7 +168,7 @@ fn compose_with_character_applies_sticker_outline() -> Result<()> {
         &fonts,
         &ComposeAssets {
             background: None,
-            character: Some(character_path),
+            character: Some(character_path.clone()),
         },
         &dir,
         "smoke_with_character",
@@ -191,6 +191,28 @@ fn compose_with_character_applies_sticker_outline() -> Result<()> {
     assert!(
         white_pixels > 3_000,
         "no white sticker outline: {white_pixels}"
+    );
+
+    // placement = "none" declares no character layer, so the asset must be ignored.
+    let mut spec_no_subject = spec.clone();
+    spec_no_subject.subject.placement = Placement::None;
+    let none_output = compose_thumbnail(
+        &spec_no_subject,
+        &render_cfg,
+        &fonts,
+        &ComposeAssets {
+            background: None,
+            character: Some(character_path),
+        },
+        &dir,
+        "smoke_placement_none",
+        OutputFormat::Png,
+    )?;
+    let none_img = image::open(&none_output.main_path)?.to_rgba8();
+    assert_eq!(
+        count_diff_pixels(&plain_img, &none_img),
+        0,
+        "placement = none must not draw the character layer"
     );
 
     Ok(())
