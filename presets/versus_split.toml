@@ -1,0 +1,38 @@
+schema_version = 1
+name = "versus_split"
+description = "Bố cục đối chiếu 2 vế Trái/Phải dành cho video so sánh ngữ pháp, từ vựng dễ nhầm hoặc trước/sau."
+
+[canvas]
+width = 1280
+height = 720
+background_color = "#0F172A"
+
+[subject]
+placement = "center"
+x_percent = 50.0
+y_percent = 58.0
+scale = 0.92
+sticker_outline_px = 8
+sticker_outline_color = "#FFFFFF"
+glow_radius_px = 14
+glow_color = "#38BDF8"
+
+[headline]
+text = "あげる VS くれる"
+subtext = "Khác nhau chỗ nào?"
+x_percent = 50.0
+y_percent = 20.0
+max_width_percent = 86.0
+font_family = "Noto Sans JP"
+font_size_px = 82
+fill_color = "#FACC15"
+stroke_color = "#0F172A"
+stroke_width_px = 12
+shadow_offset_px = 8
+
+[badge]
+text = "SO SÁNH NHANH"
+x_percent = 50.0
+y_percent = 84.0
+bg_color = "#2563EB"
+text_color = "#FFFFFF"

@@ -1,0 +1,38 @@
+schema_version = 1
+name = "character_right"
+description = "Nhân vật anime lớn bên phải, tiêu đề Việt–Nhật đặt bên trái để mắt đọc tự nhiên từ trái sang phải."
+
+[canvas]
+width = 1280
+height = 720
+background_color = "#1A1423"
+
+[subject]
+placement = "right"
+x_percent = 74.0
+y_percent = 54.0
+scale = 1.0
+sticker_outline_px = 10
+sticker_outline_color = "#FFFFFF"
+glow_radius_px = 16
+glow_color = "#64DFDF"
+
+[headline]
+text = "BẪY NGỮ PHÁP"
+subtext = "90% người học hay nhầm"
+x_percent = 32.0
+y_percent = 40.0
+max_width_percent = 50.0
+font_family = "Noto Sans JP"
+font_size_px = 88
+fill_color = "#FFFFFF"
+stroke_color = "#D90429"
+stroke_width_px = 12
+shadow_offset_px = 8
+
+[badge]
+text = "MINNA N4"
+x_percent = 24.0
+y_percent = 14.0
+bg_color = "#FFBE0B"
+text_color = "#111111"

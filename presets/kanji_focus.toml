@@ -1,0 +1,38 @@
+schema_version = 1
+name = "kanji_focus"
+description = "Tiêu điểm 1 chữ Kanji hoặc cấu trúc cốt lõi cỡ cực lớn ở trung tâm, nhân vật phụ góc trái."
+
+[canvas]
+width = 1280
+height = 720
+background_color = "#1E1B2E"
+
+[subject]
+placement = "left"
+x_percent = 22.0
+y_percent = 60.0
+scale = 0.88
+sticker_outline_px = 9
+sticker_outline_color = "#FFFFFF"
+glow_radius_px = 14
+glow_color = "#F472B6"
+
+[headline]
+text = "縁"
+subtext = "DUYÊN — Nhớ trong 30 giây"
+x_percent = 64.0
+y_percent = 40.0
+max_width_percent = 54.0
+font_family = "Noto Sans JP"
+font_size_px = 160
+fill_color = "#FFF8E7"
+stroke_color = "#B91C1C"
+stroke_width_px = 14
+shadow_offset_px = 10
+
+[badge]
+text = "KANJI N3"
+x_percent = 64.0
+y_percent = 12.0
+bg_color = "#0EA5E9"
+text_color = "#FFFFFF"

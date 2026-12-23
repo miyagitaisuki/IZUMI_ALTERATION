@@ -1,0 +1,38 @@
+schema_version = 1
+name = "character_left"
+description = "Nhân vật anime lớn bên trái (>=1/3 khung), tiêu đề Việt–Nhật nổi bật bên phải, chừa vùng cấm YouTube góc dưới-phải."
+
+[canvas]
+width = 1280
+height = 720
+background_color = "#121826"
+
+[subject]
+placement = "left"
+x_percent = 28.0
+y_percent = 54.0
+scale = 1.0
+sticker_outline_px = 10
+sticker_outline_color = "#FFFFFF"
+glow_radius_px = 18
+glow_color = "#FFE066"
+
+[headline]
+text = "N2 文法・Học dễ hiểu"
+subtext = "PHÂN BIỆT わけ vs はず"
+x_percent = 68.0
+y_percent = 38.0
+max_width_percent = 48.0
+font_family = "Noto Sans JP"
+font_size_px = 86
+fill_color = "#FFE94D"
+stroke_color = "#1B1233"
+stroke_width_px = 12
+shadow_offset_px = 8
+
+[badge]
+text = "JLPT N2"
+x_percent = 68.0
+y_percent = 14.0
+bg_color = "#E63946"
+text_color = "#FFFFFF"

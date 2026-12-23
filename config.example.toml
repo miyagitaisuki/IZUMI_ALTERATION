@@ -1,0 +1,25 @@
+# Cấu hình mẫu cho IZUMI_ALTERATION
+# Sao chép thành `config.toml` (đã nằm trong .gitignore) để tùy chỉnh trên máy cục bộ.
+# Lưu ý: Toàn bộ output & cache mặc định đặt trên ổ E:\ để giữ trống ổ C:\.
+
+[comfyui]
+base_url = "http://127.0.0.1:8188"
+timeout_secs = 180
+# Tên file workflow API JSON đặt trong thư mục `workflows/`
+t2i_workflow = "netayume_t2i.api.json"
+remove_bg_workflow = "remove_bg.api.json"
+
+[paths]
+output_dir = "E:/AI/izumi-alteration-out"
+cache_dir = "E:/AI/izumi-alteration-out/cache"
+fonts_dir = "E:/AI/izumi-alteration-out/fonts"
+presets_dir = "presets"
+workflows_dir = "workflows"
+
+[render]
+width = 1280
+height = 720
+preview_width = 168
+safe_zone_right_px = 230
+safe_zone_bottom_px = 110
+default_format = "png"
