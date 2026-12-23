@@ -1,0 +1,57 @@
+schema_version = 1
+name = "izumi_podcast_left"
+description = "Gu kênh IZUMI (tham chiếu video cũ): illustration nhân vật bên phải, overlay navy bên trái, badge pill đỏ canh trái, headline 3 dòng căn trái (trắng/trắng/vàng) viền navy, dải subtext pill trắng chữ navy."
+
+[canvas]
+width = 1280
+height = 720
+background_color = "#1B2A54"
+
+[canvas.overlay]
+color = "#1B2A54"
+opacity = 0.93
+hold_percent = 21.0
+fade_end_percent = 58.0
+
+[subject]
+placement = "none"
+x_percent = 70.0
+y_percent = 55.0
+scale = 1.0
+
+[headline]
+text = ""
+align = "left"
+lines = [
+  { text = "ÔNG GIÀ", fill_color = "#FFFFFF" },
+  { text = "NOEL CÓ", fill_color = "#FFFFFF" },
+  { text = "THẬT KHÔNG?", fill_color = "#FFD66E" },
+]
+subtext = "サンタさんは、本当にいる？"
+x_percent = 4.1
+y_percent = 20.8
+max_width_percent = 92.0
+font_family = "Segoe UI Black"
+font_weight = 900
+font_size_px = 124
+line_height = 1.05
+fill_color = "#FFFFFF"
+stroke_color = "#23325B"
+stroke_width_px = 11
+shadow_offset_px = 8
+subtext_bg_color = "#FFFFFF"
+subtext_text_color = "#1B3983"
+subtext_font_size_px = 44
+subtext_padding_x_px = 34
+subtext_padding_y_px = 12
+subtext_radius_px = 22
+subtext_margin_top_px = 42
+
+[badge]
+text = "PODCAST TIẾNG NHẬT N5–N4"
+anchor = "left"
+x_percent = 3.9
+y_percent = 14.3
+bg_color = "#C72727"
+text_color = "#FFFFFF"
+font_size_px = 30

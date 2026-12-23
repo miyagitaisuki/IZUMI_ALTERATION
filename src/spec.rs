@@ -32,7 +32,7 @@ pub struct ThumbnailSpec {
 }
 
 /// Canvas dimensions and base background properties.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct CanvasSpec {
     /// Width in pixels (standard YouTube: `1280`).
     pub width: u32,
@@ -40,6 +40,57 @@ pub struct CanvasSpec {
     pub height: u32,
     /// Fallback solid hex color (`#RRGGBB`) when no background image is supplied.
     pub background_color: String,
+    /// Optional left-to-right navy gradient drawn over the background so left-aligned
+    /// text stays readable on top of a busy illustration.
+    #[serde(default)]
+    pub overlay: Option<CanvasOverlay>,
+}
+
+/// Left-anchored horizontal scrim: opaque up to `hold_percent`, fading to transparent
+/// at `fade_end_percent` of the canvas width.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct CanvasOverlay {
+    /// Scrim hex color (`#RRGGBB`).
+    pub color: String,
+    /// Peak opacity in `0.0..=1.0`.
+    pub opacity: f32,
+    /// Width percentage kept at full `opacity` (`0.0..=100.0`).
+    #[serde(default)]
+    pub hold_percent: f32,
+    /// Width percentage where the scrim reaches full transparency (`hold_percent..=100.0`).
+    pub fade_end_percent: f32,
+}
+
+/// Horizontal text alignment for the headline block.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum TextAlign {
+    /// Text starts at `headline.x_percent` and flows right.
+    Left,
+    /// Text is centered on `headline.x_percent`.
+    #[default]
+    Center,
+}
+
+/// Anchor rule for the pill badge.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum BadgeAnchor {
+    /// Pill center sits on `badge.x_percent`.
+    #[default]
+    Center,
+    /// Pill left edge sits on `badge.x_percent`.
+    Left,
+}
+
+/// One explicit headline line with an optional per-line fill color.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct HeadlineLine {
+    /// Line text.
+    pub text: String,
+    /// Optional hex fill override for this line; falls back to `headline.fill_color`.
+    #[serde(default)]
+    pub fill_color: Option<String>,
 }
 
 /// Horizontal placement hint for the main anime character.
@@ -84,12 +135,18 @@ pub struct SubjectSpec {
 /// Primary headline and optional subtext typography settings.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct HeadlineSpec {
-    /// Main display text (Vietnamese and/or Japanese).
+    /// Main display text (Vietnamese and/or Japanese). May be empty when `lines` is set.
     pub text: String,
+    /// Explicit line-by-line headline (overrides `text` when non-empty).
+    #[serde(default)]
+    pub lines: Vec<HeadlineLine>,
     /// Optional secondary line beneath the headline.
     #[serde(default)]
     pub subtext: String,
-    /// Anchor X coordinate in percentage (`0.0..=100.0`).
+    /// Horizontal text alignment (`left` or `center`).
+    #[serde(default)]
+    pub align: TextAlign,
+    /// Anchor X coordinate in percentage (`0.0..=100.0`) — left edge for `left`, center otherwise.
     pub x_percent: f32,
     /// Anchor Y coordinate in percentage (`0.0..=100.0`).
     pub y_percent: f32,
@@ -97,8 +154,14 @@ pub struct HeadlineSpec {
     pub max_width_percent: f32,
     /// Preferred font family name.
     pub font_family: String,
+    /// Preferred CSS font weight (`1..=1000`, default `800`).
+    #[serde(default = "default_font_weight")]
+    pub font_weight: u32,
     /// Base font size in pixels.
     pub font_size_px: u32,
+    /// Headline line height multiplier (default `1.18`).
+    #[serde(default = "default_line_height")]
+    pub line_height: f32,
     /// Text fill hex color (`#RRGGBB`).
     pub fill_color: String,
     /// Text outside stroke hex color (`#RRGGBB`).
@@ -108,6 +171,28 @@ pub struct HeadlineSpec {
     /// Hard drop shadow offset in pixels.
     #[serde(default)]
     pub shadow_offset_px: u32,
+    /// Optional pill background for the subtext; when set, the subtext renders as a
+    /// rounded banner in `subtext_text_color` instead of stroked white text.
+    #[serde(default)]
+    pub subtext_bg_color: Option<String>,
+    /// Subtext color when `subtext_bg_color` is set (default `#FFFFFF`).
+    #[serde(default)]
+    pub subtext_text_color: Option<String>,
+    /// Subtext font size in pixels (default: 42% of the headline size).
+    #[serde(default)]
+    pub subtext_font_size_px: Option<u32>,
+    /// Horizontal padding inside the subtext pill in pixels (default `28`).
+    #[serde(default)]
+    pub subtext_padding_x_px: Option<u32>,
+    /// Vertical padding inside the subtext pill in pixels (default `10`).
+    #[serde(default)]
+    pub subtext_padding_y_px: Option<u32>,
+    /// Corner radius of the subtext pill in pixels (default `22`).
+    #[serde(default)]
+    pub subtext_radius_px: Option<u32>,
+    /// Gap between the headline block and the subtext in pixels (default: 14% of the headline size).
+    #[serde(default)]
+    pub subtext_margin_top_px: Option<u32>,
 }
 
 /// Compact pill badge displayed on the thumbnail.
@@ -115,6 +200,9 @@ pub struct HeadlineSpec {
 pub struct BadgeSpec {
     /// Short badge label.
     pub text: String,
+    /// Horizontal anchor rule for the pill.
+    #[serde(default)]
+    pub anchor: BadgeAnchor,
     /// Anchor X coordinate in percentage (`0.0..=100.0`).
     pub x_percent: f32,
     /// Anchor Y coordinate in percentage (`0.0..=100.0`).
@@ -123,10 +211,21 @@ pub struct BadgeSpec {
     pub bg_color: String,
     /// Pill text hex color (`#RRGGBB`).
     pub text_color: String,
+    /// Badge font size in pixels (default `30`).
+    #[serde(default)]
+    pub font_size_px: Option<u32>,
 }
 
 fn default_white_hex() -> String {
     "#FFFFFF".to_owned()
+}
+
+fn default_font_weight() -> u32 {
+    800
+}
+
+fn default_line_height() -> f32 {
+    1.18
 }
 
 /// Returns `true` when `value` is a strict 6-digit hex color `#RRGGBB`.
@@ -180,6 +279,23 @@ impl ThumbnailSpec {
         if !is_valid_hex_color(&self.canvas.background_color) {
             return Err(err("canvas.background_color must be #RRGGBB"));
         }
+        if let Some(overlay) = &self.canvas.overlay {
+            if !is_valid_hex_color(&overlay.color) {
+                return Err(err("canvas.overlay.color must be #RRGGBB"));
+            }
+            if !overlay.opacity.is_finite() || !(0.0..=1.0).contains(&overlay.opacity) {
+                return Err(err("canvas.overlay.opacity must be within 0.0..=1.0"));
+            }
+            let hold_ok =
+                overlay.hold_percent.is_finite() && (0.0..=100.0).contains(&overlay.hold_percent);
+            let fade_ok = overlay.fade_end_percent.is_finite()
+                && (0.0..=100.0).contains(&overlay.fade_end_percent);
+            if !hold_ok || !fade_ok || overlay.hold_percent >= overlay.fade_end_percent {
+                return Err(err(
+                    "canvas.overlay requires 0 <= hold_percent < fade_end_percent <= 100",
+                ));
+            }
+        }
         if !(0.0..=100.0).contains(&self.subject.x_percent)
             || !(0.0..=100.0).contains(&self.subject.y_percent)
         {
@@ -193,11 +309,30 @@ impl ThumbnailSpec {
         {
             return Err(err("subject outline/glow colors must be #RRGGBB"));
         }
-        if self.headline.text.trim().is_empty() {
-            return Err(err("headline.text cannot be empty"));
+        let has_lines = !self.headline.lines.is_empty();
+        if !has_lines && self.headline.text.trim().is_empty() {
+            return Err(err(
+                "headline.text cannot be empty unless headline.lines is set",
+            ));
+        }
+        for line in &self.headline.lines {
+            if line.text.trim().is_empty() {
+                return Err(err("headline.lines[].text cannot be empty"));
+            }
+            if let Some(color) = &line.fill_color
+                && !is_valid_hex_color(color)
+            {
+                return Err(err("headline.lines[].fill_color must be #RRGGBB"));
+            }
         }
         if self.headline.font_size_px == 0 {
             return Err(err("headline.font_size_px must be greater than zero"));
+        }
+        if !(1..=1000).contains(&self.headline.font_weight) {
+            return Err(err("headline.font_weight must be within 1..=1000"));
+        }
+        if !self.headline.line_height.is_finite() || self.headline.line_height <= 0.0 {
+            return Err(err("headline.line_height must be a positive finite number"));
         }
         if !(1.0..=100.0).contains(&self.headline.max_width_percent) {
             return Err(err("headline.max_width_percent must be within 1.0..=100.0"));
@@ -207,12 +342,25 @@ impl ThumbnailSpec {
         {
             return Err(err("headline colors must be #RRGGBB"));
         }
+        if let Some(bg) = &self.headline.subtext_bg_color
+            && !is_valid_hex_color(bg)
+        {
+            return Err(err("headline.subtext_bg_color must be #RRGGBB"));
+        }
+        if let Some(color) = &self.headline.subtext_text_color
+            && !is_valid_hex_color(color)
+        {
+            return Err(err("headline.subtext_text_color must be #RRGGBB"));
+        }
         if let Some(badge) = &self.badge {
             if badge.text.trim().is_empty() {
                 return Err(err("badge.text cannot be empty when badge is present"));
             }
             if !is_valid_hex_color(&badge.bg_color) || !is_valid_hex_color(&badge.text_color) {
                 return Err(err("badge colors must be #RRGGBB"));
+            }
+            if badge.font_size_px == Some(0) {
+                return Err(err("badge.font_size_px must be greater than zero"));
             }
         }
         Ok(())
@@ -278,6 +426,56 @@ mod tests {
     fn empty_headline_is_rejected() -> Result<()> {
         let mut spec = ThumbnailSpec::from_file(Path::new("presets/character_left.toml"))?;
         spec.headline.text = "   ".to_owned();
+        assert!(matches!(
+            spec.validate(),
+            Err(AlterationError::InvalidSpec { .. })
+        ));
+        Ok(())
+    }
+
+    #[test]
+    fn headline_lines_allow_empty_text_and_reject_bad_colors() -> Result<()> {
+        let mut spec = ThumbnailSpec::from_file(Path::new("presets/character_left.toml"))?;
+        spec.headline.text = String::new();
+        spec.headline.lines = vec![
+            HeadlineLine {
+                text: "DÒNG MỘT".to_owned(),
+                fill_color: Some("#FFFFFF".to_owned()),
+            },
+            HeadlineLine {
+                text: "DÒNG HAI".to_owned(),
+                fill_color: None,
+            },
+        ];
+        spec.validate()?;
+
+        if let Some(line) = spec.headline.lines.first_mut() {
+            line.fill_color = Some("FFFFFF".to_owned());
+        }
+        assert!(matches!(
+            spec.validate(),
+            Err(AlterationError::InvalidSpec { .. })
+        ));
+        Ok(())
+    }
+
+    #[test]
+    fn overlay_bounds_are_validated() -> Result<()> {
+        let mut spec = ThumbnailSpec::from_file(Path::new("presets/character_left.toml"))?;
+        spec.canvas.overlay = Some(CanvasOverlay {
+            color: "#1B2A54".to_owned(),
+            opacity: 0.93,
+            hold_percent: 21.0,
+            fade_end_percent: 58.0,
+        });
+        spec.validate()?;
+
+        spec.canvas.overlay = Some(CanvasOverlay {
+            color: "#1B2A54".to_owned(),
+            opacity: 0.93,
+            hold_percent: 60.0,
+            fade_end_percent: 58.0,
+        });
         assert!(matches!(
             spec.validate(),
             Err(AlterationError::InvalidSpec { .. })

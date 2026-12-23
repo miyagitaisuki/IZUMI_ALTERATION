@@ -21,7 +21,9 @@ use takumi::{parse_html, render, uncovered_characters};
 
 use crate::config::{OutputFormat, RenderConfig};
 use crate::error::{AlterationError, Result};
-use crate::spec::{BadgeSpec, Placement, ThumbnailSpec, is_valid_hex_color};
+use crate::spec::{
+    BadgeAnchor, BadgeSpec, CanvasOverlay, Placement, TextAlign, ThumbnailSpec, is_valid_hex_color,
+};
 
 /// Font files probed in the Windows system font directory (resolved from `%WINDIR%`).
 ///
@@ -30,8 +32,10 @@ use crate::spec::{BadgeSpec, Placement, ThumbnailSpec, is_valid_hex_color};
 /// Noto Sans JP / Yu Gothic).
 const SYSTEM_FONT_FILES: &[&str] = &[
     "NotoSansJP-VF.ttf",
+    "seguibl.ttf",
     "segoeuib.ttf",
     "segoeui.ttf",
+    "ariblk.ttf",
     "YuGothB.ttc",
     "YuGothM.ttc",
     "meiryo.ttc",
@@ -46,12 +50,6 @@ const FALLBACK_FAMILIES: &[&str] = &["Segoe UI", "Noto Sans JP", "Yu Gothic", "M
 const CHARACTER_HEIGHT_RATIO: f32 = 0.86;
 /// Glow opacity as a percentage of the blurred sticker mask.
 const GLOW_OPACITY_PERCENT: u32 = 85;
-/// Badge text size in pixels.
-const BADGE_FONT_PX: f32 = 30.0;
-/// Badge pill height in pixels.
-const BADGE_HEIGHT_PX: f32 = 64.0;
-/// Horizontal padding inside the badge pill in pixels.
-const BADGE_PADDING_PX: f32 = 26.0;
 
 /// A loaded font registry plus the family names it can serve.
 #[derive(Clone)]
@@ -275,6 +273,10 @@ pub fn compose_thumbnail(
         ),
     };
 
+    if let Some(overlay) = &spec.canvas.overlay {
+        draw_fade_overlay(&mut canvas, overlay)?;
+    }
+
     // `placement = "none"` means the preset declares no character layer at all.
     if spec.subject.placement != Placement::None
         && let Some(path) = &assets.character
@@ -454,7 +456,13 @@ pub fn build_text_layer(spec: &ThumbnailSpec, fonts: &FontSet) -> (String, Strin
     let headline = &spec.headline;
 
     let box_width = (headline.max_width_percent / 100.0 * width).max(1.0);
-    let left = headline.x_percent / 100.0 * width - box_width / 2.0;
+    let (left, text_align) = match headline.align {
+        TextAlign::Left => (headline.x_percent / 100.0 * width, "left"),
+        TextAlign::Center => (
+            headline.x_percent / 100.0 * width - box_width / 2.0,
+            "center",
+        ),
+    };
     let top = headline.y_percent / 100.0 * height;
     let shadow = headline.shadow_offset_px;
 
@@ -464,24 +472,55 @@ pub fn build_text_layer(spec: &ThumbnailSpec, fonts: &FontSet) -> (String, Strin
         ".stage {{ position: absolute; left: 0px; top: 0px; width: {width}px; height: {height}px; }}\n"
     ));
     css.push_str(&format!(
-        ".textbox {{ position: absolute; left: {left:.1}px; top: {top:.1}px; width: {box_width:.1}px; text-align: center; }}\n"
+        ".textbox {{ position: absolute; left: {left:.1}px; top: {top:.1}px; width: {box_width:.1}px; text-align: {text_align}; }}\n"
     ));
     css.push_str(&format!(
-        ".headline {{ font-family: {stack}; font-weight: 800; font-size: {}px; line-height: 1.18; color: {}; -webkit-text-stroke: {}px {}; paint-order: stroke fill; stroke-linejoin: round; text-shadow: {shadow}px {shadow}px 0px rgba(0, 0, 0, 0.6); text-align: center; text-wrap: balance; }}\n",
-        headline.font_size_px, headline.fill_color, headline.stroke_width_px, headline.stroke_color
+        ".headline {{ font-family: {stack}; font-weight: {}; font-size: {}px; line-height: {:.2}; color: {}; -webkit-text-stroke: {}px {}; paint-order: stroke fill; stroke-linejoin: round; text-shadow: {shadow}px {shadow}px 0px rgba(0, 0, 0, 0.6); text-align: {text_align}; text-wrap: balance; }}\n",
+        headline.font_weight,
+        headline.font_size_px,
+        headline.line_height,
+        headline.fill_color,
+        headline.stroke_width_px,
+        headline.stroke_color
     ));
+    css.push_str(&format!(
+        ".hline {{ display: block; color: {}; }}\n",
+        headline.fill_color
+    ));
+
+    let uses_lines = !headline.lines.is_empty();
+    if uses_lines {
+        for (index, line) in headline.lines.iter().enumerate() {
+            if let Some(color) = &line.fill_color {
+                css.push_str(&format!(".hl{index} {{ color: {color}; }}\n"));
+            }
+        }
+    }
 
     let subtext = headline.subtext.trim();
     if !subtext.is_empty() {
-        let sub_px = (headline.font_size_px as f32 * 0.42).round().max(24.0);
-        let sub_stroke = (headline.stroke_width_px / 2).max(2);
-        let gap = (headline.font_size_px as f32 * 0.14).round().max(4.0);
-        css.push_str(&format!(
-            ".subtext {{ margin-top: {gap:.0}px; font-family: {stack}; font-weight: 700; font-size: {sub_px:.0}px; line-height: 1.15; color: #FFFFFF; -webkit-text-stroke: {sub_stroke}px {}; paint-order: stroke fill; stroke-linejoin: round; text-shadow: {}px {}px 0px rgba(0, 0, 0, 0.55); text-align: center; }}\n",
-            headline.stroke_color,
-            (shadow / 4).max(2),
-            (shadow / 4).max(2)
-        ));
+        let sub_px = headline
+            .subtext_font_size_px
+            .unwrap_or_else(|| (headline.font_size_px as f32 * 0.42).round().max(24.0) as u32);
+        let gap = headline
+            .subtext_margin_top_px
+            .unwrap_or_else(|| (headline.font_size_px as f32 * 0.14).round().max(4.0) as u32);
+        if let Some(bg) = &headline.subtext_bg_color {
+            let pad_x = headline.subtext_padding_x_px.unwrap_or(28);
+            let pad_y = headline.subtext_padding_y_px.unwrap_or(10);
+            let radius = headline.subtext_radius_px.unwrap_or(22);
+            let text_color = headline.subtext_text_color.as_deref().unwrap_or("#FFFFFF");
+            css.push_str(&format!(
+                ".subtext {{ display: inline-block; margin-top: {gap}px; padding: {pad_y}px {pad_x}px; background-color: {bg}; color: {text_color}; border-radius: {radius}px; font-family: {stack}; font-weight: 700; font-size: {sub_px}px; line-height: 1.15; text-align: {text_align}; -webkit-text-stroke: 0px transparent; text-shadow: none; }}\n"
+            ));
+        } else {
+            let sub_stroke = (headline.stroke_width_px / 2).max(2);
+            let sub_shadow = (shadow / 4).max(2);
+            css.push_str(&format!(
+                ".subtext {{ margin-top: {gap}px; font-family: {stack}; font-weight: 700; font-size: {sub_px}px; line-height: 1.15; color: #FFFFFF; -webkit-text-stroke: {sub_stroke}px {}; paint-order: stroke fill; stroke-linejoin: round; text-shadow: {sub_shadow}px {sub_shadow}px 0px rgba(0, 0, 0, 0.55); text-align: {text_align}; }}\n",
+                headline.stroke_color
+            ));
+        }
     }
 
     let mut body = String::new();
@@ -490,7 +529,19 @@ pub fn build_text_layer(spec: &ThumbnailSpec, fonts: &FontSet) -> (String, Strin
     }
 
     body.push_str("<div class=\"textbox\"><div class=\"headline\">");
-    body.push_str(&escape_html(&headline.text));
+    if uses_lines {
+        for (index, line) in headline.lines.iter().enumerate() {
+            body.push_str(&format!(
+                "<div class=\"hline hl{index}\">{}</div>",
+                escape_html(&line.text)
+            ));
+        }
+    } else {
+        body.push_str(&format!(
+            "<div class=\"hline\">{}</div>",
+            escape_html(&headline.text)
+        ));
+    }
     body.push_str("</div>");
     if !subtext.is_empty() {
         body.push_str("<div class=\"subtext\">");
@@ -511,14 +562,19 @@ fn build_badge(
     stack: &str,
     css: &mut String,
 ) -> String {
-    let text_width = estimate_text_width(&badge.text, BADGE_FONT_PX);
-    let pill_width = (text_width + BADGE_PADDING_PX * 2.0).max(150.0);
-    let left = badge.x_percent / 100.0 * width - pill_width / 2.0;
-    let top = badge.y_percent / 100.0 * height - BADGE_HEIGHT_PX / 2.0;
-    let radius = BADGE_HEIGHT_PX / 2.0;
+    let font_px = badge.font_size_px.unwrap_or(30) as f32;
+    let pill_height = (font_px * 1.93).round().max(font_px + 16.0);
+    let padding = (font_px * 0.85).round();
+    let pill_width = (estimate_text_width(&badge.text, font_px) + padding * 2.0).max(150.0);
+    let left = match badge.anchor {
+        BadgeAnchor::Left => badge.x_percent / 100.0 * width,
+        BadgeAnchor::Center => badge.x_percent / 100.0 * width - pill_width / 2.0,
+    };
+    let top = badge.y_percent / 100.0 * height - pill_height / 2.0;
+    let radius = pill_height / 2.0;
 
     css.push_str(&format!(
-        ".badge {{ position: absolute; left: {left:.1}px; top: {top:.1}px; width: {pill_width:.1}px; height: {BADGE_HEIGHT_PX:.0}px; background-color: {}; border-radius: {radius:.0}px; display: flex; align-items: center; justify-content: center; font-family: {stack}; font-size: {BADGE_FONT_PX:.0}px; font-weight: 800; color: {}; text-align: center; white-space: nowrap; }}\n",
+        ".badge {{ position: absolute; left: {left:.1}px; top: {top:.1}px; width: {pill_width:.1}px; height: {pill_height:.0}px; background-color: {}; border-radius: {radius:.0}px; display: flex; align-items: center; justify-content: center; font-family: {stack}; font-size: {font_px:.0}px; font-weight: 800; color: {}; text-align: center; white-space: nowrap; }}\n",
         badge.bg_color, badge.text_color
     ));
     format!("<div class=\"badge\">{}</div>", escape_html(&badge.text))
@@ -529,9 +585,9 @@ fn estimate_text_width(text: &str, font_px: f32) -> f32 {
     text.chars()
         .map(|c| {
             if c.is_ascii() {
-                font_px * 0.62
+                font_px * 0.56
             } else {
-                font_px
+                font_px * 0.9
             }
         })
         .sum()
@@ -828,6 +884,39 @@ fn blend_over(dst: &mut [u8; 4], src: &[u8; 4]) {
     dst[3] = (out_a * 255.0).round().clamp(0.0, 255.0) as u8;
 }
 
+/// Paint a left-anchored horizontal scrim over `image` so left-aligned text stays
+/// readable on top of a busy illustration.
+fn draw_fade_overlay(image: &mut RgbaImage, overlay: &CanvasOverlay) -> Result<()> {
+    let color = parse_hex_color(&overlay.color)?.0;
+    let (width, height) = image.dimensions();
+    if width == 0 || height == 0 {
+        return Ok(());
+    }
+    let hold_px = overlay.hold_percent / 100.0 * width as f32;
+    let fade_px = overlay.fade_end_percent / 100.0 * width as f32;
+    for x in 0..width {
+        let xf = x as f32;
+        let factor = if xf <= hold_px {
+            overlay.opacity
+        } else if xf >= fade_px {
+            0.0
+        } else {
+            overlay.opacity * (fade_px - xf) / (fade_px - hold_px)
+        };
+        if factor <= 0.0 {
+            continue;
+        }
+        let alpha = (factor.clamp(0.0, 1.0) * 255.0).round() as u8;
+        for y in 0..height {
+            let pixel = image.get_pixel_mut(x, y);
+            let mut dst = pixel.0;
+            blend_over(&mut dst, &[color[0], color[1], color[2], alpha]);
+            pixel.0 = dst;
+        }
+    }
+    Ok(())
+}
+
 /// Highlight the bottom-right YouTube duration-badge zone (`right_px × bottom_px`).
 pub fn draw_safe_zone_warning(image: &mut RgbaImage, right_px: u32, bottom_px: u32) {
     let (width, height) = image.dimensions();
@@ -939,5 +1028,36 @@ mod tests {
             parse_hex_color("FFE94D"),
             Err(AlterationError::InvalidHexColor { .. })
         ));
+    }
+
+    #[test]
+    fn fade_overlay_is_opaque_until_hold_then_fades_to_zero() -> Result<()> {
+        let mut image = RgbaImage::from_pixel(100, 1, Rgba([255, 255, 255, 255]));
+        let overlay = CanvasOverlay {
+            color: "#000000".to_owned(),
+            opacity: 1.0,
+            hold_percent: 20.0,
+            fade_end_percent: 60.0,
+        };
+        draw_fade_overlay(&mut image, &overlay)?;
+        assert_eq!(image.get_pixel(0, 0).0[0], 0);
+        assert_eq!(image.get_pixel(19, 0).0[0], 0);
+        let mid = image.get_pixel(40, 0).0[0];
+        assert!((100..=160).contains(&mid), "mid fade value {mid}");
+        assert_eq!(image.get_pixel(60, 0).0[0], 255);
+        assert_eq!(image.get_pixel(99, 0).0[0], 255);
+        Ok(())
+    }
+
+    #[test]
+    fn explicit_headline_lines_are_emitted_with_per_line_colors() -> Result<()> {
+        let spec = ThumbnailSpec::from_file(Path::new("presets/izumi_podcast_left.toml"))?;
+        let fonts = FontSet::load(Path::new("E:/nonexistent-fonts-dir"))?;
+        let (html, css) = build_text_layer(&spec, &fonts);
+        assert!(html.contains("ÔNG GIÀ"), "html: {html}");
+        assert!(css.contains(".hl2 { color: #FFD66E; }"), "css: {css}");
+        assert!(css.contains("text-align: left"));
+        assert!(css.contains("display: inline-block"));
+        Ok(())
     }
 }
